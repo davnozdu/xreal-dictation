@@ -1,0 +1,68 @@
+name: release
+
+# Tag v* -> xrealdict (tinyasr staticlib + xrealdict.c, aarch64 glibc 2.25) and
+# xreal-dictation.tar.gz (binary + en-ru-uk model, Silero VAD, punctuation model)
+# for github.com/davnozdu/xreal-installer + SHA256SUMS.txt. Every push builds too.
+on:
+  push:
+    branches: ['main']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TINYASR_REPO: https://github.com/dkaraush/tinyasr
+  TINYASR_REV: 4171b3adb0b5fbeb99864435910d21cc40057652
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - name: tinyasr at the pinned commit
+        run: |
+          git init -q tinyasr && cd tinyasr
+          git remote add origin "$TINYASR_REPO" && git fetch -q --depth 1 origin "$TINYASR_REV" && git checkout -q FETCH_HEAD
+      - name: Build xrealdict
+        run: |
+          set -eux
+          (cd tinyasr && RUSTFLAGS="-C target-cpu=cortex-a53" cargo build --release --lib --features c-api --target aarch64-unknown-linux-gnu)
+          zig cc -target aarch64-linux-gnu.2.25 -mcpu=cortex_a53 -O2 -Wall -Wextra -Itinyasr/include xrealdict.c \
+            tinyasr/target/aarch64-unknown-linux-gnu/release/libtinyasr.a -lunwind -ldl -lpthread -lm -o xrealdict
+          llvm-strip xrealdict || strip xrealdict
+          file xrealdict; ls -l xrealdict
+          readelf -V xrealdict | grep -o "GLIBC_[0-9.]*" | sort -uV | tail -3
+      - name: Models (pinned by sha256, identical to the reference glasses)
+        run: |
+          mkdir -p models
+          for m in en-ru-uk.tzf silero_vad.onnx tinypar.tpar; do
+            curl -fsSL "https://raw.githubusercontent.com/dkaraush/tinyasr/$TINYASR_REV/models/$m.gz" | gunzip > models/$m
+          done
+          (cd models && sha256sum -c ../xpkg/models.sha256)
+      - name: Package
+        run: |
+          mkdir -p dist
+          sh xpkg/make.sh "${GITHUB_REF_NAME}" xrealdict models "$PWD/dist/xreal-dictation.tar.gz"
+          cp xrealdict dist/
+          (cd dist && sha256sum xreal-dictation.tar.gz xrealdict > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xreal-dictation
+          path: dist/
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          fail_on_unmatched_files: true
+          body: |
+            Офлайн-распознавание речи на очках XREAL One Pro: `xrealdict` (демон, сокет `@xrealdict`) + модель tinyasr Zipformer en-ru-uk (int4, 38 МБ), Silero VAD и пунктуация.
+            Работает в экранной клавиатуре (Plex, Files, YouTube, портал): долгое нажатие + или − либо клавиша Mic. Настройки — `/usrdata/opt/var/dictation.conf`.
+            Ставится установщиком [xreal-installer](https://github.com/davnozdu/xreal-installer) (пакет `dictation`). GPL-3.0 (как tinyasr).
+          files: |
+            dist/xreal-dictation.tar.gz
+            dist/xrealdict
+            dist/SHA256SUMS.txt

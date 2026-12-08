@@ -1,0 +1,4 @@
+xrealdict
+*.bak
+/tinyasr/
+/dist/
