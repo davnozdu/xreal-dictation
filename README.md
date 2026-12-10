@@ -1,5 +1,7 @@
 # xrealdict — голосовой ввод на XREAL One Pro (прототип)
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=github&logoColor=white)](https://github.com/sponsors/davnozdu)
+
 Микрофоны очков → DSP IA8201 (режим 3: эхо- и шумоподавление) → `audio_service` → `libaudio` →
 буфер в RAM (16 кГц моно) → распознавание tinyasr (Zipformer `en-ru-uk`, int4) на CPU очков →
 текст в stdout и, по желанию, ввод на хост через USB HID-клавиатуру (`xrealkbd`).
@@ -90,3 +92,13 @@ SIGINT/SIGTERM, Enter (`--stdin`) или лимитом `--max=SEC` (по умо
 - Ответы `command_service` в `cmd2audio` читают и `xrealdict`, и `audio_service` (например, ответ на запрос
   громкости `{5, …}`). `xrealdict` пропускает чужие ответы и ждёт свой, но может «украсть» ответ у
   `audio_service`. В демоне стоит менять режим как можно реже.
+
+## Поддержать проект
+
+Проект делается один, в свободное время и бесплатно. Если он сэкономил вам время —
+можно отблагодарить:
+
+- **GitHub Sponsors**: https://github.com/sponsors/davnozdu — разово или ежемесячно
+- **PayPal**: https://paypal.me/davnozdu
+
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=github&logoColor=white)](https://github.com/sponsors/davnozdu)
